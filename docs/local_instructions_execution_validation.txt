@@ -1,0 +1,53 @@
+================================================================================
+p08-prometheus-grafana-observability — LOCAL & KIND (cka) RUNBOOK
+================================================================================
+
+1. Bootstrap & Config Validation
+   cp .env.example .env
+   chmod +x scripts/*.sh
+   ./scripts/autofix.sh
+   ./scripts/validate.sh
+
+   Expected Output:
+   [1/4] Checking shell script syntax...
+     [OK] Shell syntax valid.
+   [2/4] Validating Prometheus config with promtool...
+   SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+     [OK] Prometheus config & alert rules valid.
+   [4/4] Validating docker-compose.yml...
+     [OK] docker-compose.yml syntax valid.
+
+2. Start Full Local Observability Stack (Docker Compose)
+   docker compose up -d
+   docker compose ps
+
+3. Verify All 4 Local Endpoints
+   curl -sf http://localhost:9090/-/healthy && echo ""
+   curl -sf http://localhost:9093/-/healthy && echo ""
+   curl -sf http://localhost:3000/api/health && echo ""
+   curl -sf http://localhost:9100/metrics | head -n 5
+
+   Sample Output:
+   Prometheus Server is Healthy.
+   OK
+   {"commit":"...","database":"ok","version":"..."}
+
+4. Open UIs & Import Dashboard
+   - Prometheus:   http://localhost:9090  (Check Status -> Targets & Alerts)
+   - Alertmanager: http://localhost:9093
+   - Grafana:      http://localhost:3000  (login: admin / admin)
+     -> Dashboards -> New -> Import -> ID: 1860 (Node Exporter Full) -> Load
+
+5. Deploy to KinD (cka) via Kustomize
+   kubectl create namespace p08-dev --dry-run=client -o yaml | kubectl apply -f -
+   kubectl apply -k k8s/overlays/dev
+   kubectl rollout status deployment/prometheus -n p08-dev --timeout=120s
+   kubectl rollout status deployment/grafana -n p08-dev --timeout=120s
+
+6. Verify via Port-Forward
+   kubectl port-forward -n p08-dev svc/grafana 3000:3000
+   kubectl port-forward -n p08-dev svc/prometheus 9090:9090
+
+7. Cleanup
+   docker compose down
+   kubectl delete -k k8s/overlays/dev

@@ -1,0 +1,25 @@
+================================================================================
+p08-prometheus-grafana-observability — JENKINS DIRECT CI/CD RUNBOOK (Jenkinsfile)
+================================================================================
+
+1. Required Jenkins Credentials (Manage Jenkins)
+   - kind-cka-kubeconfig  (Secret file) -> ~/.kube/config (kind-cka)
+   - slack-webhook-url    (Secret text) -> #srinutechguru-cicd
+
+2. Create Pipeline Job
+   - Name: p08-observability-direct
+   - Type: Pipeline
+   - Definition: Pipeline script from SCM (Git)
+   - Repo: https://github.com/srinutechguru/p08-prometheus-grafana-observability.git
+   - Branch: */main
+   - Script Path: Jenkinsfile
+
+3. Pipeline Flow (11 Stages)
+   Checkout -> promtool check config -> amtool check-config ->
+   docker compose config + Kustomize validation -> docker compose up -d ->
+   Deploy p08-dev -> [Manual Approval] qa -> perf -> uat -> pre-prod -> prod
+
+4. Validation
+   - Verify Prometheus config reload / pods in p08-dev:
+       kubectl get pods -n p08-dev
+   - Verify Slack notification appears in #srinutechguru-cicd.
