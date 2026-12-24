@@ -1,0 +1,80 @@
+pipeline {
+  agent any
+
+  options {
+    buildDiscarder(logRotator(numToKeepStr: '10'))
+    disableConcurrentBuilds()
+    timestamps()
+  }
+
+  environment {
+    GIT_REPO = 'github.com/srinutechguru/p08-prometheus-grafana-observability.git'
+  }
+
+  stages {
+    stage('1. Checkout') {
+      steps {
+        git branch: 'main', url: "https://${GIT_REPO}"
+      }
+    }
+
+    stage('2. Validate Prometheus & Alertmanager Rules') {
+      steps {
+        sh '''
+          docker run --rm \
+            -v "$PWD/prometheus:/etc/prometheus:ro" \
+            --entrypoint promtool \
+            prom/prometheus:latest \
+            check config /etc/prometheus/prometheus.yml
+
+          docker run --rm \
+            -v "$PWD/alertmanager:/etc/alertmanager:ro" \
+            --entrypoint amtool \
+            prom/alertmanager:latest \
+            check-config /etc/alertmanager/alertmanager.yml
+        '''
+      }
+    }
+
+    stage('3. Render All 6 Kustomize Overlays') {
+      steps {
+        sh '''
+          for env in dev qa perf uat pre-prod prod; do
+            kubectl kustomize "k8s/overlays/${env}" > /dev/null
+            echo "[OK] k8s/overlays/${env}"
+          done
+        '''
+      }
+    }
+
+    stage('4. Record Validated GitOps Commit Marker') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'github-creds', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+          sh """
+            git config user.name "SrinuTechGuru CI Bot"
+            git config user.email "srinutechguru@gmail.com"
+            date -u +"%Y-%m-%dT%H:%M:%SZ" > .last-validated
+            git add .last-validated
+            git commit -m "chore(gitops): mark p08 configs validated (#${BUILD_NUMBER}) [skip ci]" || echo "No changes to commit."
+            git push "https://\${GH_USER}:\${GH_TOKEN}@${GIT_REPO}" HEAD:main
+          """
+        }
+      }
+    }
+  }
+
+  post {
+    success {
+      withCredentials([string(credentialsId: 'slack-webhook-url', variable: 'SLACK_WEBHOOK')]) {
+        sh """
+          curl -sf -X POST -H 'Content-type: application/json' \
+            --data '{"text":"🚀 [GITOPS] p08 observability configs validated (#${BUILD_NUMBER}) — ArgoCD will auto-sync."}' \
+            "\$SLACK_WEBHOOK" || true
+        """
+      }
+    }
+    always {
+      cleanWs()
+    }
+  }
+}
