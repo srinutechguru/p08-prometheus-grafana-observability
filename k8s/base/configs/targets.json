@@ -1,0 +1,11 @@
+[
+  {
+    "labels": {
+      "job": "node-exporter",
+      "env": "local-mac-mini"
+    },
+    "targets": [
+      "node-exporter:9100"
+    ]
+  }
+]
