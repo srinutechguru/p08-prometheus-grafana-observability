@@ -1,0 +1,19 @@
+global:
+  resolve_timeout: 2m
+
+route:
+  receiver: "srinutechguru-default"
+
+receivers:
+  - name: "srinutechguru-default"
+    webhook_configs:
+      - url: "http://host.docker.internal:9999/alert"
+        send_resolved: true
+  # Uncomment for Email / Slack notifications in production:
+  # - name: "email-notifications"
+  #   email_configs:
+  #     - to: "support@srinutechguru.com"
+  #       from: "alerts@srinutechguru.com"
+  #       smarthost: "smtp.example.com:587"
+  #       auth_username: "your-username"
+  #       auth_password: "your-password"
