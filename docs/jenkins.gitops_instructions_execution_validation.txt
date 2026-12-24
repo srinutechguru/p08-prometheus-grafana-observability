@@ -1,0 +1,22 @@
+================================================================================
+p08-prometheus-grafana-observability — JENKINS GITOPS + ARGOCD RUNBOOK
+================================================================================
+
+1. Required Jenkins Credentials
+   - github-creds      (Username/Password — PAT with repo write scope)
+   - slack-webhook-url (Secret text)
+
+2. Create GitOps Pipeline Job
+   - Name: p08-observability-gitops
+   - Script Path: Jenkinsfile.gitops
+
+3. Deploy ArgoCD ApplicationSet
+   kubectl apply -f argocd/applicationset.yaml
+   kubectl get applications -n argocd | grep p08
+
+4. Expected GitOps Flow
+   - Jenkins validates prometheus.yml, alertrules.yml, and alertmanager.yml
+     with promtool/amtool inside ephemeral containers.
+   - Jenkins renders all 6 Kustomize overlays (dev -> prod).
+   - Jenkins commits a [skip ci] validation marker (.last-validated) so
+     ArgoCD (https://192.168.97.202/) syncs cleanly without infinite loops.
