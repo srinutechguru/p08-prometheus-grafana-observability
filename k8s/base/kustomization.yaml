@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - includeSelectors: true
+    pairs:
+      app.kubernetes.io/part-of: p08-prometheus-grafana-observability
+      owner: srinutechguru
+
+resources:
+  - namespace.yaml
+  - app.yaml
+
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - configs/prometheus.yml
+      - configs/alertrules.yml
+      - configs/targets.json
+  - name: alertmanager-config
+    files:
+      - configs/alertmanager.yml
+  - name: grafana-datasource
+    files:
+      - configs/datasource.yml
